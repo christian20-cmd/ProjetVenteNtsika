@@ -1315,13 +1315,13 @@ public function listDemandesEnAttente(): JsonResponse
     }
 
     try {
-        // ⭐⭐ CORRECTION: Utiliser le statut numérique 0 pour "en_attente"
+        // ⭐⭐ CORRECTION: Utiliser 'en_attente' au lieu de 0
         $demandes = AdminDemande::with([
             'utilisateur',
             'invitation',
             'invitation.generateur'
         ])
-        ->where('statut', 0) // ⭐⭐ CHANGEMENT: utiliser 0 au lieu de 'en_attente'
+        ->where('statut', 'en_attente') // ⭐⭐ CHANGEMENT ICI
         ->orderBy('created_at', 'desc')
         ->get()
         ->map(function ($demande) {
@@ -1338,11 +1338,10 @@ public function listDemandesEnAttente(): JsonResponse
                     'date_invitation' => $demande->invitation->created_at,
                 ] : null,
                 'date_demande' => $demande->created_at,
-                'statut' => $demande->statut, // ⭐⭐ AJOUT: pour debug
+                'statut' => $demande->statut,
             ];
         });
 
-        // ⭐⭐ AJOUT: Log pour debug
         Log::info('Demandes en attente trouvées:', [
             'count' => $demandes->count(),
             'demandes' => $demandes->toArray()

@@ -5,44 +5,67 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Utilisateur;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class LoginController extends Controller
 {
     public function login(Request $request)
     {
-        $request->validate([
+        // 🔥 CORRECTION: Validation améliorée
+        $validator = Validator::make($request->all(), [
             'email' => 'required|email',
-            'password' => 'required|string',
+            'password' => 'required|string|min:6',
+        ], [
+            'email.required' => 'L\'email est requis',
+            'email.email' => 'L\'email doit être valide',
+            'password.required' => 'Le mot de passe est requis',
+            'password.min' => 'Le mot de passe doit contenir au moins 6 caractères',
         ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Données invalides',
+                'errors' => $validator->errors()
+            ], 422);
+        }
 
         try {
             // Trouver l'utilisateur par email
             $utilisateur = Utilisateur::where('email', $request->email)->first();
 
-            // Vérifier le mot de passe
-            if (!$utilisateur || !Hash::check($request->password, $utilisateur->mot_de_passe)) {
+            if (!$utilisateur) {
+                Log::warning('Tentative de connexion avec email inexistant: ' . $request->email);
                 return response()->json([
                     'success' => false,
                     'message' => 'Email ou mot de passe incorrect'
                 ], 401);
             }
 
-            // Authentifier l'utilisateur
-            Auth::login($utilisateur);
+            // Vérifier le mot de passe
+            if (!Hash::check($request->password, $utilisateur->mot_de_passe)) {
+                Log::warning('Mot de passe incorrect pour l\'utilisateur: ' . $utilisateur->email);
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Email ou mot de passe incorrect'
+                ], 401);
+            }
+
+            // 🔥 CORRECTION: Supprimer les anciens tokens avant d'en créer un nouveau
+            $utilisateur->tokens()->delete();
+
+            // Créer un nouveau token Sanctum
+            $token = $utilisateur->createToken('auth-token', ['*'], now()->addDays(7))->plainTextToken;
 
             // Mettre à jour la dernière connexion
             $utilisateur->update([
                 'derniere_connexion' => now(),
-                'ip_connexion' => request()->ip()
+                'ip_connexion' => $request->ip()
             ]);
 
-            // Créer le token Sanctum
-            $token = $utilisateur->createToken('auth-token')->plainTextToken;
-
-            // Préparer la réponse avec des données nettoyées
+            // Préparer les données utilisateur
             $userData = [
                 'id' => $utilisateur->id,
                 'nom' => $utilisateur->nom,
@@ -50,12 +73,14 @@ class LoginController extends Controller
                 'email' => $utilisateur->email,
                 'telephone' => $utilisateur->telephone,
                 'entreprise' => $utilisateur->entreprise,
-                'role' => $utilisateur->role,
+                'role' => $utilisateur->role ?? 'vendeur',
                 'derniere_connexion' => $utilisateur->derniere_connexion,
                 'email_verified_at' => $utilisateur->email_verified_at,
                 'created_at' => $utilisateur->created_at,
                 'updated_at' => $utilisateur->updated_at,
             ];
+
+            Log::info('Connexion réussie pour l\'utilisateur: ' . $utilisateur->email);
 
             return response()->json([
                 'success' => true,
@@ -66,10 +91,12 @@ class LoginController extends Controller
 
         } catch (\Exception $e) {
             Log::error('Erreur lors de la connexion: ' . $e->getMessage());
+            Log::error('Stack trace: ' . $e->getTraceAsString());
 
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur serveur lors de la connexion'
+                'message' => 'Erreur serveur lors de la connexion',
+                'error' => config('app.debug') ? $e->getMessage() : null
             ], 500);
         }
     }
@@ -78,7 +105,10 @@ class LoginController extends Controller
     {
         try {
             if ($request->user()) {
+                // Supprimer tous les tokens de l'utilisateur
                 $request->user()->tokens()->delete();
+
+                Log::info('Déconnexion réussie pour l\'utilisateur: ' . $request->user()->email);
             }
 
             return response()->json([

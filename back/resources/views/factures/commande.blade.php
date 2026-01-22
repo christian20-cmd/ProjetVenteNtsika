@@ -77,6 +77,26 @@
             padding: 15px;
             margin-bottom: 20px;
         }
+
+        .info-container {
+            margin-bottom: 30px;
+        }
+
+        .info-container::after {
+            content: "";
+            display: table;
+            clear: both;
+        }
+
+        .info-box {
+            width: 48%;
+            float: left;
+            margin-right: 2%;
+        }
+
+        .info-box:last-child {
+            margin-right: 0;
+        }
     </style>
 </head>
 <body>
@@ -100,8 +120,8 @@
     </div>
 
     <!-- Informations client et vendeur -->
-    <div style="display: flex; justify-content: space-between; gap: 20px; margin-bottom: 30px;">
-        <div class="info-section" style="flex: 1;">
+    <div class="info-container">
+        <div class="info-section info-box">
             <div class="section-title">INFORMATIONS CLIENT</div>
             <p style="margin: 8px 0;"><strong>Nom :</strong> {{ $commande->client->nom_prenom_client ?? 'Non spécifié' }}</p>
             <p style="margin: 8px 0;"><strong>Email :</strong> {{ $commande->client->email_client ?? 'Non spécifié' }}</p>
@@ -110,21 +130,23 @@
             {{ $commande->adresse_livraison ?? 'Non spécifiée' }}</p>
         </div>
 
-        <div class="info-section" style="flex: 1;">
+        <div class="info-section info-box">
             <div class="section-title">INFORMATIONS COMMANDE</div>
             <p style="margin: 8px 0;"><strong>Date de commande :</strong> {{ $commande->created_at->format('d/m/Y H:i') }}</p>
             @if($commande->date_validation)
             <p style="margin: 8px 0;"><strong>Date de validation :</strong> {{ $commande->date_validation->format('d/m/Y H:i') }}</p>
             @endif
+            @php
+                $statutColors = [
+                    'validee' => '#10b981',
+                    'livree' => '#059669',
+                    'attente_validation' => '#f59e0b',
+                    'annulee' => '#ef4444'
+                ];
+                $badgeColor = $statutColors[$commande->statut] ?? '#6b7280';
+            @endphp
             <p style="margin: 8px 0;"><strong>Statut :</strong>
-                <span style="background-color:
-                    @if($commande->statut === 'validee') #10b981
-                    @elseif($commande->statut === 'livree') #059669
-                    @elseif($commande->statut === 'attente_validation') #f59e0b
-                    @elseif($commande->statut === 'annulee') #ef4444
-                    @else #6b7280
-                    @endif;
-                    color: white; padding: 2px 8px; border-radius: 4px; font-size: 10px;">
+                <span style="background-color: {{ $badgeColor }}; color: white; padding: 2px 8px; border-radius: 4px; font-size: 10px;">
                     {{ strtoupper($commande->statut) }}
                 </span>
             </p>
@@ -154,8 +176,8 @@
             <tr>
                 <td>{{ $ligne->produit->nom_produit ?? 'Produit non spécifié' }}</td>
                 <td style="text-align: center;">{{ $ligne->quantite }}</td>
-                <td style="text-align: right;">{{ number_format($ligne->prix_unitaire, 2, ',', ' ') }} €</td>
-                <td style="text-align: right;">{{ number_format($ligne->sous_total, 2, ',', ' ') }} €</td>
+                <td style="text-align: right;">{{ number_format($ligne->prix_unitaire, 2, ',', ' ') }} Ar</td>
+                <td style="text-align: right;">{{ number_format($ligne->sous_total, 2, ',', ' ') }} Ar</td>
             </tr>
             @empty
             <tr>
@@ -170,17 +192,17 @@
         <div style="display: inline-block; text-align: left;">
             <p style="margin: 5px 0; font-size: 14px;">
                 <strong>Sous-total produits :</strong>
-                <span style="float: right; margin-left: 50px;">{{ number_format($sousTotalGlobal, 2, ',', ' ') }} €</span>
+                <span style="float: right; margin-left: 50px;">{{ number_format($sousTotalGlobal, 2, ',', ' ') }} Ar</span>
             </p>
 
             <p style="margin: 5px 0; font-size: 14px;">
                 <strong>Frais de livraison :</strong>
-                <span style="float: right; margin-left: 50px;">{{ number_format($commande->frais_livraison ?? 0, 2, ',', ' ') }} €</span>
+                <span style="float: right; margin-left: 50px;">{{ number_format($commande->frais_livraison ?? 0, 2, ',', ' ') }} Ar</span>
             </p>
 
             <p style="margin: 15px 0; font-size: 16px; border-top: 1px solid #ddd; padding-top: 10px;">
                 <strong>TOTAL COMMANDE :</strong>
-                <span style="float: right; margin-left: 50px; color: #1e40af;">{{ number_format($commande->total_commande ?? 0, 2, ',', ' ') }} €</span>
+                <span style="float: right; margin-left: 50px; color: #1e40af;">{{ number_format($commande->total_commande ?? 0, 2, ',', ' ') }} Ar</span>
             </p>
 
             <!-- Informations paiement -->
@@ -190,7 +212,7 @@
                 @foreach($commande->paiements as $paiement)
                 <p style="margin: 3px 0; font-size: 12px;">
                     {{ ucfirst($paiement->methode_paiement) }} :
-                    {{ number_format($paiement->montant, 2, ',', ' ') }} €
+                    {{ number_format($paiement->montant, 2, ',', ' ') }} Ar
                     ({{ $paiement->date_paiement->format('d/m/Y') }})
                     - <em>{{ $paiement->statut }}</em>
                 </p>
@@ -198,13 +220,17 @@
 
                 <p style="margin: 8px 0; font-size: 13px;">
                     <strong>Total payé :</strong>
-                    <span style="float: right;">{{ number_format($commande->montant_deja_paye ?? 0, 2, ',', ' ') }} €</span>
+                    <span style="float: right;">{{ number_format($commande->montant_deja_paye ?? 0, 2, ',', ' ') }} Ar</span>
                 </p>
 
+                @php
+                    $resteAPayer = $commande->montant_reste_payer ?? 0;
+                    $couleurReste = $resteAPayer > 0 ? '#dc2626' : '#059669';
+                @endphp
                 <p style="margin: 8px 0; font-size: 13px;">
                     <strong>Reste à payer :</strong>
-                    <span style="float: right; color: {{ ($commande->montant_reste_payer ?? 0) > 0 ? '#dc2626' : '#059669' }};">
-                        {{ number_format($commande->montant_reste_payer ?? 0, 2, ',', ' ') }} €
+                    <span style="float: right; color: {{ $couleurReste }};">
+                        {{ number_format($resteAPayer, 2, ',', ' ') }} Ar
                     </span>
                 </p>
             </div>

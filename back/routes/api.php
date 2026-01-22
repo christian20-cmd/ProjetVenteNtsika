@@ -21,6 +21,18 @@ use App\Http\Controllers\Admin\AdminPasswordResetController;
 use App\Http\Controllers\CommandeDirecteController;
 use App\Http\Controllers\Admin\DashboardController;
 
+// Ajoutez en HAUT de routes/api.php
+Route::get('/test-redirect', function () {
+    return response()->json(['test' => 'ok']);
+});
+
+Route::post('/test-redirect-post', function (Illuminate\Http\Request $request) {
+    return response()->json([
+        'test' => 'post ok', 
+        'data' => $request->all()
+    ]);
+});
+
 // ===== ROUTES PUBLIQUES =====
 Route::get('/', function () {
     return response()->json([
@@ -29,6 +41,20 @@ Route::get('/', function () {
         'status' => 'online'
     ]);
 });
+// Route protégée de test
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/test-protected', function () {
+        $user = auth()->user();
+        return response()->json([
+            'message' => 'Protected route works',
+            'user_id' => $user->idUtilisateur,
+            'email' => $user->email,
+            'has_commercant' => !is_null($user->commercant),
+            'has_vendeur' => !is_null($user->vendeur)
+        ]);
+    });
+});
+
 
 // ... COLLEZ ICI TOUTES LES ROUTES QUE VOUS AVEZ DANS WEB.PHP ...
 
@@ -148,28 +174,32 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // ===== STOCKS =====
     Route::prefix('stocks')->group(function () {
-        // Routes sans paramètre
+        // ⭐ Routes SANS paramètre (à placer EN PREMIER)
         Route::get('/statistiques', [StockController::class, 'statistiques']);
-        Route::get('/alerte/seuil', [StockController::class, 'stocksAlerte']);
+        Route::get('/alerte', [StockController::class, 'stocksAlerte']); // ⭐ CORRECTION ICI
         Route::get('/rupture', [StockController::class, 'stocksRupture']);
         Route::get('/sans-produit', [StockController::class, 'stocksSansProduit']);
         Route::get('/non-publies', [StockController::class, 'getStocksNonPublies']);
-
-        // Routes avec paramètre
+        
+        // ⭐ Routes AVEC paramètre ID (à placer APRÈS)
+        Route::get('/{id}', [StockController::class, 'show']);
+        Route::get('/{idStock}/infos-publication', [StockController::class, 'getInfosPourPublication']);
+        
+        // Routes de modification
         Route::get('/', [StockController::class, 'index']);
         Route::post('/', [StockController::class, 'store']);
-        Route::get('/{id}', [StockController::class, 'show']);
         Route::put('/{id}', [StockController::class, 'update']);
+        Route::put('/{id}/update-complete', [StockController::class, 'updateComplete']);
+        Route::put('/{id}/stock-entree', [StockController::class, 'updateStockEntree']);
         Route::delete('/{id}', [StockController::class, 'destroy']);
-        Route::get('/{idStock}/infos-publication', [StockController::class, 'getInfosPourPublication']);
-        Route::post('/{idStock}/publier', [StockController::class, 'publierStock']);
+        
+        // Actions sur les stocks
         Route::post('/{id}/update-quantite', [StockController::class, 'updateQuantite']);
         Route::post('/{id}/reserver', [StockController::class, 'reserverProduits']);
         Route::post('/{id}/livrer', [StockController::class, 'livrerProduits']);
         Route::post('/{id}/associer-produit', [StockController::class, 'associerProduit']);
         Route::post('/{id}/tester-alerte', [StockController::class, 'testerAlerte']);
-        Route::put('/{id}/stock-entree', [StockController::class, 'updateStockEntree']);
-        Route::put('/{id}/update-complete', [StockController::class, 'updateComplete']);
+        Route::post('/{idStock}/publier', [StockController::class, 'publierStock']);
     });
 
     // ===== CLIENTS =====
@@ -304,7 +334,6 @@ Route::prefix('admin')->group(function () {
 });
 
 
-
 // Routes protégées (admin)
 Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('admin')->group(function () {
@@ -324,6 +353,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
         // ⭐⭐ AJOUT: Route de test email (protégée)
         Route::post('/test-email', [AdministrateurController::class, 'testEmail']);
 
+        // ⭐⭐ CORRECTION: Gestion des demandes d'administration (BIEN PLACÉ)
+        Route::get('/demandes/en-attente', [AdministrateurController::class, 'listDemandesEnAttente']);
+        Route::post('/demandes/{idDemande}/valider', [AdministrateurController::class, 'validerDemande']);
+        Route::post('/demandes/{idDemande}/rejeter', [AdministrateurController::class, 'rejeterDemande']);
+
         // Gestion des vendeurs
         Route::get('/vendeurs', [VendeurAdminController::class, 'index']);
         Route::get('/vendeurs/statistiques', [VendeurAdminController::class, 'statistiques']);
@@ -331,17 +365,12 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::get('/vendeurs/{id}', [VendeurAdminController::class, 'show']);
         Route::put('/vendeurs/{id}/statut', [VendeurAdminController::class, 'updateStatut']);
         Route::delete('/vendeurs/{id}', [VendeurAdminController::class, 'destroy']);
-        Route::get('/demandes-en-attente', [AdministrateurController::class, 'listDemandesEnAttente']);
-        Route::post('/demandes/{idDemande}/valider', [AdministrateurController::class, 'validerDemande']);
-        Route::post('/demandes/{idDemande}/rejeter', [AdministrateurController::class, 'rejeterDemande']);
 
-                // Dashboard
-        // Par ceci avec middleware explicite :
+        // Dashboard
         Route::middleware(['auth:sanctum', 'admin'])->group(function () {
             Route::get('/dashboard', [DashboardController::class, 'dashboard']);
             Route::get('/dashboard/statistiques-detaillees', [DashboardController::class, 'statistiquesDetaillees']);
         });
-        Route::get('/dashboard/statistiques-detaillees', [DashboardController::class, 'statistiquesDetaillees']);
 
         // Déconnexion
         Route::post('/logout', [AdministrateurController::class, 'logout']);

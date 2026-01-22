@@ -288,7 +288,7 @@ class AnalyticsController extends Controller
             'ventes_quotidiennes' => [
                 'labels' => $labels,
                 'datasets' => [[
-                    'label' => "Chiffre d'Affaires (€)",
+                    'label' => "Chiffre d'Affaires (Ar)",
                     'data' => $caData,
                     'backgroundColor' => '#3B82F6',
                     'borderColor' => '#1D4ED8',
@@ -352,7 +352,7 @@ class AnalyticsController extends Controller
             'ventes_mensuelles' => [
                 'labels' => $labels,
                 'datasets' => [[
-                    'label' => "Chiffre d'Affaires (€)",
+                    'label' => "Chiffre d'Affaires (Ar)",
                     'data' => $caData,
                     'backgroundColor' => '#3B82F6',
                     'borderColor' => '#1D4ED8',

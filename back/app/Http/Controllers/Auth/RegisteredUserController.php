@@ -18,7 +18,88 @@ use Carbon\Carbon;
 
 class RegisteredUserController extends Controller
 {
+    // Inscription rapide pour Curl/Tests
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'prenomUtilisateur' => 'required|string|max:255',
+            'nomUtilisateur'    => 'required|string|max:255',
+            'email'             => 'required|string|email|max:255|unique:utilisateurs,email',
+            'tel'               => 'required|string|max:20',
+            'mot_de_passe'      => 'required|string|min:8',
+            'type_utilisateur'  => 'required|in:vendeur,entreprise',
+            'nom_entreprise'    => 'nullable|string|max:255',
+            'adresse_entreprise'=> 'nullable|string|max:500',
+            'adresse_personnelle'=> 'nullable|string|max:500',
+            'logo_image'        => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $utilisateur = Utilisateur::create([
+                'prenomUtilisateur' => $validated['prenomUtilisateur'],
+                'nomUtilisateur'    => $validated['nomUtilisateur'],
+                'email'             => $validated['email'],
+                'tel'               => $validated['tel'],
+                'mot_de_passe'      => Hash::make($validated['mot_de_passe']),
+                'idRole'            => $validated['type_utilisateur'] === 'entreprise' ? 2 : 1,
+                'email_verified_at' => Carbon::now(),
+            ]);
+
+            $logoPath = null;
+            if ($request->hasFile('logo_image')) {
+                $logoPath = $request->file('logo_image')->store('logos', 'public');
+            }
+
+            $nomEntreprise = $validated['type_utilisateur'] === 'entreprise'
+                ? ($validated['nom_entreprise'] ?? 'Entreprise de ' . $validated['nomUtilisateur'])
+                : 'Projet Personnel de ' . $validated['prenomUtilisateur'];
+
+            $adresseEntreprise = $validated['type_utilisateur'] === 'entreprise'
+                ? ($validated['adresse_entreprise'] ?? '')
+                : ($validated['adresse_personnelle'] ?? '');
+
+            $vendeur = Vendeur::create([
+                'idUtilisateur'          => $utilisateur->idUtilisateur,
+                'nom_entreprise'         => $nomEntreprise,
+                'adresse_entreprise'     => $adresseEntreprise,
+                'description'            => null,
+                'logo_image'             => $logoPath,
+                'statut_validation'      => 'valide',
+                'commission_pourcentage' => 0,
+            ]);
+
+            Commercant::create([
+                'idUtilisateur'      => $utilisateur->idUtilisateur,
+                'nom_entreprise'     => $nomEntreprise,
+                'description'        => null,
+                'adresse'            => $adresseEntreprise,
+                'email'              => $validated['email'],
+                'telephone'          => $validated['tel'],
+                'statut_validation'  => 'en_attente',
+            ]);
+
+            DB::commit();
+
+            Auth::login($utilisateur);
+            $token = $utilisateur->createToken('auth-token')->plainTextToken;
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Compte créé avec succès',
+                'user' => $utilisateur,
+                'token' => $token
+            ], 201);
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
     // Étape 1: Saisie des informations personnelles + vérification email
+        // Étape 1: Saisie des informations personnelles + vérification email
     public function step1PersonalInfo(Request $request)
     {
         $validated = $request->validate([
@@ -42,7 +123,6 @@ class RegisteredUserController extends Controller
             ];
 
             // Stocker toutes les infos + code avec expiration (15 minutes)
-            // CORRECTION: Ne plus utiliser json_encode(), Laravel le fait automatiquement
             EmailVerification::updateOrCreate(
                 ['email' => $validated['email']],
                 [
@@ -50,7 +130,7 @@ class RegisteredUserController extends Controller
                     'expires_at' => Carbon::now()->addMinutes(15),
                     'attempts' => 0,
                     'verified' => false,
-                    'data' => $dataToStore // Laravel encode automatiquement si 'data' est casté en 'array'
+                    'data' => $dataToStore
                 ]
             );
 
@@ -65,7 +145,7 @@ class RegisteredUserController extends Controller
                 });
 
                 Log::info("Code de vérification envoyé à: " . $validated['email']);
-
+                
                 return response()->json([
                     'success' => true,
                     'message' => 'Code de vérification envoyé avec succès',
@@ -74,13 +154,13 @@ class RegisteredUserController extends Controller
                 ], 200);
 
             } catch (\Exception $e) {
-                Log::error("Erreur envoi email vérification: " . $e->getMessage());
-
+                Log::error("Erreur envoi email: " . $e->getMessage());
                 return response()->json([
                     'success' => false,
-                    'message' => 'Erreur lors de l\'envoi du code de vérification'
+                    'message' => 'Erreur lors de l\'envoi de l\'email de vérification',
+                    'error' => $e->getMessage()
                 ], 500);
-            }
+            }  // ← This closing brace was missing!
 
         } catch (\Exception $e) {
             return response()->json([
@@ -105,50 +185,41 @@ class RegisteredUserController extends Controller
             if (!$verification) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Aucun code de vérification trouvé pour cet email'
+                    'message' => 'Aucun code de verification trouve pour cet email'
                 ], 400);
             }
 
-            // Vérifier si le code a expiré
             if (Carbon::now()->gt($verification->expires_at)) {
                 $verification->delete();
                 return response()->json([
                     'success' => false,
-                    'message' => 'Le code de vérification a expiré'
+                    'message' => 'Le code de verification a expire'
                 ], 400);
             }
 
-            // Vérifier le code
             if ($verification->code !== $validated['code']) {
-                // Incrémenter le compteur de tentatives
                 $verification->increment('attempts');
-
                 if ($verification->attempts >= 3) {
                     $verification->delete();
                     return response()->json([
                         'success' => false,
-                        'message' => 'Trop de tentatives échouées. Veuillez recommencer l\'inscription'
+                        'message' => 'Trop de tentatives echouees. Veuillez recommencer l\'inscription'
                     ], 400);
                 }
-
                 return response()->json([
                     'success' => false,
-                    'message' => 'Code de vérification incorrect',
+                    'message' => 'Code de verification incorrect',
                     'attempts_remaining' => 3 - $verification->attempts
                 ], 400);
             }
 
-            // Code correct - marquer comme vérifié
             $verification->update(['verified' => true]);
-
-            // CORRECTION: Plus besoin de json_decode(), Laravel le fait automatiquement
             $data = $verification->data;
 
-            // VÉRIFIER SI $data EST VALIDE
             if (!$data || !isset($data['type_utilisateur'])) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Données d\'inscription corrompues. Veuillez recommencer.'
+                    'message' => 'Donnees d\'inscription corrompues. Veuillez recommencer.'
                 ], 400);
             }
 
@@ -156,7 +227,7 @@ class RegisteredUserController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Email vérifié avec succès',
+                'message' => 'Email verifie avec succes',
                 'email' => $validated['email'],
                 'type_utilisateur' => $data['type_utilisateur'],
                 'next_step' => $nextStep
@@ -165,7 +236,7 @@ class RegisteredUserController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Erreur lors de la vérification du code',
+                'message' => 'Erreur lors de la verification du code',
                 'error' => $e->getMessage()
             ], 500);
         }

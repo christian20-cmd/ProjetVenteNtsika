@@ -212,7 +212,7 @@ class Livraison extends Model
             });
 
             Log::info("✅ EMAIL RÉEL ENVOYÉ AVEC SUCCÈS à {$client->email_client}");
-            Log::info("💰 Commande: {$commande->numero_commande}, Montant: {$commande->total_commande} €");
+            Log::info("💰 Commande: {$commande->numero_commande}, Montant: {$commande->total_commande} Ar");
 
             return true;
 

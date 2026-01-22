@@ -66,19 +66,19 @@
         <table class="info-table">
             <tr>
                 <td class="label">Montant total commande</td>
-                <td>{{ number_format($livraison->montant_total_commande, 2, ',', ' ') }} €</td>
+                <td>{{ number_format($livraison->montant_total_commande, 2, ',', ' ') }} Ar</td>
             </tr>
             <tr>
                 <td class="label">Frais de livraison</td>
-                <td>{{ number_format($livraison->frais_livraison, 2, ',', ' ') }} €</td>
+                <td>{{ number_format($livraison->frais_livraison, 2, ',', ' ') }} Ar</td>
             </tr>
             <tr>
                 <td class="label">Montant déjà payé</td>
-                <td>{{ number_format($livraison->montant_deja_paye, 2, ',', ' ') }} €</td>
+                <td>{{ number_format($livraison->montant_deja_paye, 2, ',', ' ') }} Ar</td>
             </tr>
             <tr>
                 <td class="label">Reste à payer</td>
-                <td>{{ number_format($livraison->montant_reste_payer, 2, ',', ' ') }} €</td>
+                <td>{{ number_format($livraison->montant_reste_payer, 2, ',', ' ') }} Ar</td>
             </tr>
         </table>
     </div>
@@ -97,7 +97,7 @@
             </tr>
             <tr>
                 <td class="label">Prix unitaire</td>
-                <td>{{ number_format($livraison->commande->prix_unitaire, 2, ',', ' ') }} €</td>
+                <td>{{ number_format($livraison->commande->prix_unitaire, 2, ',', ' ') }} Ar</td>
             </tr>
         </table>
     </div>

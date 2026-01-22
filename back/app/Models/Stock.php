@@ -45,15 +45,37 @@ class Stock extends Model
      // ⭐⭐ AJOUTER CETTE MÉTHODE MANQUANTE ⭐⭐
     public function reserverProduits($quantite)
     {
+        // 🐛 DEBUG LOG - Début de réservation
+        Log::info('🔄 DÉBUT RÉSERVA PRODUITS', [
+            'idStock' => $this->idStock,
+            'quantite_demandee' => $quantite,
+            'stock_entree_avant' => $this->stock_entree,
+            'quantite_reservee_avant' => $this->quantite_reservee,
+            'statut_automatique_avant' => $this->statut_automatique
+        ]);
+
         // Vérifier que la quantité est disponible
         $stockReellementDisponible = $this->stock_entree - $this->quantite_reservee;
 
         if ($stockReellementDisponible < $quantite) {
+            Log::error('❌ STOCK INSUFFISANT', [
+                'idStock' => $this->idStock,
+                'stock_reellement_disponible' => $stockReellementDisponible,
+                'quantite_demandee' => $quantite
+            ]);
             throw new \Exception("Stock insuffisant. Disponible: {$stockReellementDisponible}, Demandé: {$quantite}");
         }
 
         // Mettre à jour uniquement la quantité réservée
         $this->quantite_reservee += $quantite;
+
+        // 🐛 DEBUG LOG - Après mise à jour
+        Log::info('📊 APRÈS MISE À JOUR RÉSERVATION', [
+            'idStock' => $this->idStock,
+            'quantite_reservee_apres' => $this->quantite_reservee,
+            'stock_entree' => $this->stock_entree,
+            'nouveau_stock_reellement_disponible' => $this->stock_entree - $this->quantite_reservee
+        ]);
 
         // ⭐⭐ AJOUTER CETTE LIGNE : Mettre à jour le statut automatique
         $this->mettreAJourStatutAutomatique();
@@ -63,6 +85,14 @@ class Stock extends Model
 
         // Sauvegarder
         $this->save();
+
+        // 🐛 DEBUG LOG - Fin de réservation
+        Log::info('✅ FIN RÉSERVATION RÉUSSIE', [
+            'idStock' => $this->idStock,
+            'quantite_reservee_finale' => $this->quantite_reservee,
+            'statut_automatique_final' => $this->statut_automatique,
+            'quantite_reellement_disponible_finale' => $this->quantite_reellement_disponible
+        ]);
 
         return $this;
     }
@@ -103,20 +133,49 @@ class Stock extends Model
         // Sauvegarder l'ancien statut pour détecter les changements
         $ancienStatut = $this->statut_automatique;
 
+        // Définir un seuil d'alerte par défaut si non défini
+        $seuilAlerte = $this->seuil_alerte ?? 5;
+
+        // 🐛 DEBUG LOGS
+        Log::info('🔍 DEBUG mettreAJourStatutAutomatique', [
+            'idStock' => $this->idStock,
+            'stock_entree' => $this->stock_entree,
+            'quantite_reservee' => $this->quantite_reservee,
+            'quantite_reellement_disponible' => $this->quantite_reellement_disponible,
+            'seuil_alerte' => $seuilAlerte,
+            'ancien_statut' => $ancienStatut,
+            'calcul_stock_reellement_disponible' => $stockReellementDisponible
+        ]);
+
         // Déterminer le nouveau statut
         if ($this->quantite_reellement_disponible <= 0) {
             $nouveauStatut = 'Rupture';
-        } elseif ($this->quantite_reellement_disponible <= $this->seuil_alerte) {
+        } elseif ($this->quantite_reellement_disponible <= $seuilAlerte) {
             $nouveauStatut = 'Faible';
         } else {
             $nouveauStatut = 'En stock';
         }
+
+        // 🐛 DEBUG LOG - Décision du statut
+        Log::info('🎯 DÉCISION STATUT', [
+            'idStock' => $this->idStock,
+            'condition_rupture' => $this->quantite_reellement_disponible <= 0,
+            'condition_faible' => $this->quantite_reellement_disponible <= $seuilAlerte,
+            'nouveau_statut' => $nouveauStatut,
+            'ancien_statut' => $ancienStatut,
+            'statut_change' => $ancienStatut !== $nouveauStatut
+        ]);
 
         $this->statut_automatique = $nouveauStatut;
         $this->save();
 
         // ⭐⭐ ENVOYER L'ALERTE SI LE STATUT A CHANGÉ VERS "Faible" ou "Rupture" ⭐⭐
         if (($nouveauStatut === 'Faible' || $nouveauStatut === 'Rupture') && $ancienStatut !== $nouveauStatut) {
+            Log::info('📧 ENVOI ALERTE DÉCLENCHÉ', [
+                'idStock' => $this->idStock,
+                'nouveau_statut' => $nouveauStatut,
+                'ancien_statut' => $ancienStatut
+            ]);
             $this->envoyerAlerteSeuil();
         }
 
@@ -190,6 +249,30 @@ class Stock extends Model
     }
 
     // ⭐⭐ AJOUTER CETTE MÉTHODE MANQUANTE ⭐⭐
+    public function mettreAJourStockEntree($nouveauStockEntree)
+    {
+        // Mettre à jour le stock entrée
+        $this->stock_entree = $nouveauStockEntree;
+        
+        // Recalculer la quantité réellement disponible
+        $this->quantite_reellement_disponible = max(0, $this->stock_entree - $this->quantite_reservee);
+        
+        // Mettre à jour la quantité disponible si nécessaire
+        $this->quantite_disponible = max(0, $this->stock_entree - $this->quantite_reservee);
+        
+        // Mettre à jour le statut automatique
+        $this->mettreAJourStatutAutomatique();
+        
+        // Mettre à jour la date
+        $this->date_derniere_maj = now();
+        
+        // Sauvegarder
+        $this->save();
+        
+        return $this;
+    }
+
+    // ⭐⭐ AJOUTER CETTE MÉTHODE MANQUANTE ⭐⭐
 public function mettreAJourQuantite($quantite)
 {
     if ($quantite >= 0) {
@@ -220,4 +303,23 @@ public function mettreAJourQuantite($quantite)
 
     return $this;
 }
+
+    // ⭐⭐ AJOUTER CETTE MÉTHODE D'INITIALISATION ⭐⭐
+    public function initialiserStock($quantiteInitiale, $seuilAlerte = 5)
+    {
+        // Initialiser toutes les quantités de manière cohérente
+        $this->stock_entree = $quantiteInitiale;
+        $this->quantite_disponible = $quantiteInitiale;
+        $this->quantite_reservee = 0;
+        $this->quantite_reellement_disponible = $quantiteInitiale;
+        $this->seuil_alerte = $seuilAlerte;
+        
+        // Mettre à jour le statut automatique
+        $this->mettreAJourStatutAutomatique();
+        
+        // Mettre à jour la date
+        $this->date_derniere_maj = now();
+        
+        return $this;
+    }
 }

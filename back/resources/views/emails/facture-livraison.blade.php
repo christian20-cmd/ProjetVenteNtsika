@@ -354,8 +354,8 @@
                     <tr>
                         <td>{{ $ligne->produit->nom_produit }}</td>
                         <td>{{ $ligne->quantite }}</td>
-                        <td>{{ number_format($ligne->prix_unitaire, 2) }} €</td>
-                        <td>{{ number_format($ligne->sous_total, 2) }} €</td>
+                        <td>{{ number_format($ligne->prix_unitaire, 2) }} Ar</td>
+                        <td>{{ number_format($ligne->sous_total, 2) }} Ar</td>
                     </tr>
                     @endforeach
                 </tbody>
@@ -367,15 +367,15 @@
             <table class="total-table">
                 <tr>
                     <td>Sous-total produits:</td>
-                    <td>{{ number_format($commande->total_commande - $commande->frais_livraison, 2) }} €</td>
+                    <td>{{ number_format($commande->total_commande - $commande->frais_livraison, 2) }} Ar</td>
                 </tr>
                 <tr>
                     <td>Frais de livraison (10%):</td>
-                    <td>{{ number_format($commande->frais_livraison, 2) }} €</td>
+                    <td>{{ number_format($commande->frais_livraison, 2) }} Ar</td>
                 </tr>
                 <tr>
                     <td>TOTAL:</td>
-                    <td>{{ number_format($commande->total_commande, 2) }} €</td>
+                    <td>{{ number_format($commande->total_commande, 2) }} Ar</td>
                 </tr>
             </table>
         </div>

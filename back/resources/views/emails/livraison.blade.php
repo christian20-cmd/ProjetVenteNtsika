@@ -265,7 +265,7 @@
                     <li><strong>Numéro de suivi :</strong> {{ $numero_suivi }}</li>
                     <li><strong>Date de livraison :</strong> {{ $date_livraison }}</li>
                     <li><strong>Adresse :</strong> {{ $adresse_livraison }}</li>
-                    <li><strong>Montant total :</strong> {{ number_format($montant_total, 2, ',', ' ') }} €</li>
+                    <li><strong>Montant total :</strong> {{ number_format($montant_total, 2, ',', ' ') }} Ar</li>
                 </ul>
             </div>
 
@@ -276,11 +276,11 @@
                     <div class="product-info">
                         <div class="product-name">{{ $produit['nom'] }}</div>
                         <div class="product-details">
-                            Quantité : {{ $produit['quantite'] }} × {{ number_format($produit['prix'], 2, ',', ' ') }} €
+                            Quantité : {{ $produit['quantite'] }} × {{ number_format($produit['prix'], 2, ',', ' ') }} Ar
                         </div>
                     </div>
                     <div class="product-total">
-                        {{ number_format($produit['sous_total'], 2, ',', ' ') }} €
+                        {{ number_format($produit['sous_total'], 2, ',', ' ') }} Ar
                     </div>
                 </div>
                 @endforeach

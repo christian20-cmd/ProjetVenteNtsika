@@ -222,7 +222,7 @@ public function marquerTransit($id): JsonResponse
                 return response()->json([
                     'success' => false,
                     'message' => 'Impossible de marquer comme livrée : la commande n\'est pas entièrement payée. ' .
-                                'Montant restant à payer : ' . $commande->montant_reste_payer . ' €'
+                                'Montant restant à payer : ' . $commande->montant_reste_payer . ' Ar'
                 ], 422);
             }
 

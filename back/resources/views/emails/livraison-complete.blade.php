@@ -328,15 +328,15 @@
                 <ul class="details-list">
                     <li>
                         <span class="detail-label">Montant commande :</span>
-                        <span class="detail-value">{{ number_format($commande->total_commande - $commande->frais_livraison, 2) }} €</span>
+                        <span class="detail-value">{{ number_format($commande->total_commande - $commande->frais_livraison, 2) }} Ar</span>
                     </li>
                     <li>
                         <span class="detail-label">Frais de livraison (10%) :</span>
-                        <span class="detail-value">{{ number_format($commande->frais_livraison, 2) }} €</span>
+                        <span class="detail-value">{{ number_format($commande->frais_livraison, 2) }} Ar</span>
                     </li>
                     <li>
                         <span class="detail-label">Total payé :</span>
-                        <span class="detail-value success-highlight">{{ number_format($commande->total_commande, 2) }} €</span>
+                        <span class="detail-value success-highlight">{{ number_format($commande->total_commande, 2) }} Ar</span>
                     </li>
                 </ul>
             </div>

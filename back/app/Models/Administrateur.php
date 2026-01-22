@@ -93,10 +93,11 @@
             ]);
         }
 
-        
+
 
         // Création d'un administrateur
                 // Création d'un administrateur
+        // Ajoutez cette méthode dans app/Models/Administrateur.php
         public static function creerAdministrateur($dataUtilisateur, $dataAdmin = [])
         {
             DB::beginTransaction();
@@ -111,15 +112,14 @@
                     'idRole' => 1, // Rôle admin
                 ]);
 
-                // ⭐⭐ CORRECTION : Par défaut, les admins sont INACTIFS
-                // Sauf si explicitement spécifié comme actif dans $dataAdmin
+                // Par défaut, les admins sont INACTIFS sauf si spécifié
                 $estActif = isset($dataAdmin['est_actif']) ? $dataAdmin['est_actif'] : false;
 
                 // Créer l'administrateur
                 $admin = self::create(array_merge([
                     'idUtilisateur' => $utilisateur->idUtilisateur,
                     'niveau_acces' => 'admin',
-                    'est_actif' => $estActif, // ⭐⭐ Utiliser la variable
+                    'est_actif' => $estActif,
                 ], $dataAdmin));
 
                 DB::commit();

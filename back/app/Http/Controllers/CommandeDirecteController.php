@@ -210,13 +210,13 @@ class CommandeDirecteController extends Controller
                 $produit = $ligne['produit'];
                 if ($produit->stock) {
                     $stock = $produit->stock;
-                    
+
                     // Diminuer la quantité disponible
                     $stock->quantite_disponible -= $ligne['quantite'];
-                    
+
                     // Augmenter la quantité réservée
                     $stock->quantite_reservee += $ligne['quantite'];
-                    
+
                     $stock->save();
 
                     Log::info("Stock mis à jour", [
@@ -249,7 +249,7 @@ class CommandeDirecteController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Erreur création commande directe: ' . $e->getMessage());
-            
+
             return response()->json([
                 'success' => false,
                 'message' => 'Erreur serveur: ' . $e->getMessage()
